@@ -119,9 +119,9 @@ def free_particle(m: float,
         
         true_width = 1*np.sqrt(1+(t**2)/(4*1**4))
         
-        # print(f"t: {t:.1f} | Experimental Width: {experimental_width:.4f} | True Width: {true_width:.4f} | Error: {(np.abs((experimental_width-true_width)/true_width)*100):.5f}")
-        if t <= t_n:
-            print(f"t: {t:.1f} | Experimental Width: {experimental_width:.4f} | True Width: {true_width:.4f} | Error: {(np.abs((experimental_width-true_width)/true_width)*100):.5f}")
+        print(f"t: {t:.1f} | Experimental Width: {experimental_width:.4f} | True Width: {true_width:.4f} | Error: {(np.abs((experimental_width-true_width)/true_width)*100):.5f}")
+        # if t <= t_n:
+            # print(f"t: {t:.1f} | Experimental Width: {experimental_width:.4f} | True Width: {true_width:.4f} | Error: {(np.abs((experimental_width-true_width)/true_width)*100):.5f}")
         
         line.set_ydata(prob_dist)
         
@@ -139,4 +139,4 @@ def free_particle(m: float,
 
 
 if __name__ == "__main__":
-    free_particle(m=1, L=20, n=64)
+    free_particle(m=1, L=50, n=64)
