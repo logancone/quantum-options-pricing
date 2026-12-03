@@ -1,5 +1,4 @@
 import numpy as np
-
 from qiskit import QuantumCircuit
 from qiskit.quantum_info import Operator, Statevector
 
@@ -32,6 +31,7 @@ np_state = np_matrix @ initial_state
 
 # print(f"Quantum State: {q_state}")
 # print(f"NP State: {np_state}")
-print(f"Unitary?: {np.allclose(np_matrix@np_matrix.conj().T,np.identity(2**qubit_count))}")
+print(
+    f"Unitary?: {np.allclose(np_matrix @ np_matrix.conj().T, np.identity(2**qubit_count))}"
+)
 print(f"Do they match?: {np.allclose(q_state, np_state)}")
-
