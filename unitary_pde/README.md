@@ -69,7 +69,7 @@ returns the spec to `pdes.py` and list it in `BUILT_IN`.
 
 **A: Crank–Nicolson.** Average the right-hand side over the old and new time levels:
 $(I - \tfrac{\Delta t}{2}A)\,\mathbf u^{n+1} = (I + \tfrac{\Delta t}{2}A)\,\mathbf u^{n}$, one
-linear solve per step. It conserves the norm exactly, but its phases are only
+linear solve per step (`L` is LU-factored once and reused). It conserves the norm exactly, but its phases are only
 approximate, so the error versus B shrinks like $\Delta t^2$. Every output time must be a multiple of `dt`.
 
 **B: Exact propagator.** Since $H$ doesn't depend on time, $\mathbf u(t) = e^{-iHt}\mathbf u_0$
@@ -112,8 +112,9 @@ For the advection baseline (6 qubits, `dt = 0.005`):
 - **Norm drift ≲ 1e-13** for all three methods (they are all unitary).
 - `--convergence` prints slopes ≈ 2 for both space ($h$) and time ($\Delta t$).
 
-Method A is the slow one at large $N$: each step does a dense `np.linalg.solve`
-(the periodic corners mean `L` is not tridiagonal).
+Method A factors its left-hand matrix once (`scipy.linalg.lu_factor`) and reuses
+the factors every step (`lu_solve`), so each step is cheap. (The periodic corners
+mean `L` is not tridiagonal, so the Thomas algorithm doesn't apply directly.)
 
 ## File map: where the original code went
 

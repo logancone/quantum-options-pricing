@@ -17,6 +17,7 @@ time error shrinks like dt^2.
 import time
 
 import numpy as np
+from scipy.linalg import lu_factor, lu_solve
 
 from unitary_pde.core import DiscreteProblem, SolverResult, check_times
 
@@ -65,6 +66,14 @@ def solve(problem: DiscreteProblem, times: np.ndarray, dt: float) -> SolverResul
     L = I - (dt / 2) * A
     R = I + (dt / 2) * A
 
+    # L never changes, so factor it ONCE as L = P * (lower triangle) * (upper triangle).
+    # Each step then only needs two quick triangular solves (lu_solve) instead of
+    # redoing the whole elimination. np.linalg.solve(L, rhs) gives the same answer,
+    # but refactors L on every step: ~N^3 work per step instead of ~N^2.
+    # (L is NOT tridiagonal: the periodic wrap puts entries in the corners
+    # L[0, N-1] and L[N-1, 0], so the Thomas algorithm doesn't apply directly.)
+    L_lu = lu_factor(L)
+
     # Complex copy of u0, so the loop never changes problem.u0
     u = np.array(problem.u0, dtype=complex)
 
@@ -74,9 +83,7 @@ def solve(problem: DiscreteProblem, times: np.ndarray, dt: float) -> SolverResul
 
     for step in range(1, steps[-1] + 1):
         rhs = R @ u
-        # L is NOT tridiagonal: the periodic wrap puts entries in the corners
-        # L[0, N-1] and L[N-1, 0], so the Thomas algorithm doesn't apply directly.
-        u = np.linalg.solve(L, rhs)
+        u = lu_solve(L_lu, rhs)  # solves L u = rhs, same as np.linalg.solve(L, rhs)
 
         if k < len(times) and step == steps[k]:
             states[k] = u.copy()
