@@ -8,7 +8,10 @@ import pytest
 
 from unitary_pde.core import DiscreteProblem, norm_h, rel_error
 from unitary_pde.discretize import build_grid, build_H
-from unitary_pde.solvers import crank_nicolson, exact_propagator
+from qiskit.circuit.library import QFTGate
+from qiskit.quantum_info import Operator
+
+from unitary_pde.solvers import crank_nicolson, exact_propagator, quantum_circuit
 
 
 def advection_problem(n_qubits=6, v=2.0, L=10.0, x_min=0.0):
@@ -99,3 +102,42 @@ def test_exact_conserves_norm():
     norm0 = norm_h(problem.u0, problem.h)
     for u in result.states:
         assert abs(norm_h(u, problem.h) - norm0) / norm0 < 1e-12
+
+
+# ---------------------------------------------------------------- C: quantum circuit
+
+
+def test_qiskit_qft_is_numpy_ifft():
+    # The whole circuit depends on this convention, so check it first
+    M = Operator(QFTGate(3)).data
+    assert np.allclose(M, np.fft.ifft(np.eye(8), norm="ortho", axis=0))
+
+
+def test_quantum_matches_exact():
+    # Include t = 1.25 and avoid v t = 0 (mod L), which would hide a direction bug
+    problem = advection_problem()
+    times = np.array([0.0, 0.3, 1.25, 2.0, 3.7])
+    quantum = quantum_circuit.solve(problem, times)
+    exact = exact_propagator.solve(problem, times)
+    assert np.max(np.abs(quantum.states - exact.states)) < 1e-10
+    assert quantum.info["n_qubits"] == 6
+
+
+def test_quantum_free_particle_matches_exact():
+    x, h = build_grid(-20.0, 40.0, 7)
+    H = build_H(x, h, lambda x: 0.5j, lambda x: 0.0, lambda x: 0.0)
+    u0 = np.exp(-(x**2) / 4 + 1j * 1.5 * x)
+    problem = DiscreteProblem(x=x, h=h, L=40.0, H=H, u0=u0)
+    times = np.array([0.0, 0.7, 2.0])
+    quantum = quantum_circuit.solve(problem, times)
+    exact = exact_propagator.solve(problem, times)
+    assert np.max(np.abs(quantum.states - exact.states)) < 1e-10
+
+
+def test_quantum_rejects_non_circulant_H():
+    # c(x) = -i x is still Hermitian, but no longer circulant
+    x, h = build_grid(0.0, 10.0, 4)
+    H = build_H(x, h, lambda x: 0.5j, lambda x: 0.0, lambda x: -1j * x)
+    problem = DiscreteProblem(x=x, h=h, L=10.0, H=H, u0=np.ones(len(x), dtype=complex))
+    with pytest.raises(NotImplementedError, match="non-circulant"):
+        quantum_circuit.solve(problem, np.array([0.0, 1.0]))
