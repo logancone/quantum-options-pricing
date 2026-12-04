@@ -5,11 +5,10 @@ Until Phase 3, the test problem is built from hand-written advection lambdas.
 
 import numpy as np
 import pytest
-from scipy.linalg import expm
 
 from unitary_pde.core import DiscreteProblem, norm_h, rel_error
 from unitary_pde.discretize import build_grid, build_H
-from unitary_pde.solvers import crank_nicolson
+from unitary_pde.solvers import crank_nicolson, exact_propagator
 
 
 def advection_problem(n_qubits=6, v=2.0, L=10.0, x_min=0.0):
@@ -38,10 +37,10 @@ def test_cn_conserves_norm():
 
 
 def test_cn_error_is_second_order_in_dt():
-    # Halving dt should cut the error (vs the exact e^{-iHt} u0 on the same grid) by ~4x
+    # Halving dt should cut the error (vs method B, e^{-iHt} u0 on the same grid) by ~4x
     problem = advection_problem()
     t = 1.25
-    exact = expm(-1j * problem.H * t) @ problem.u0
+    exact = exact_propagator.solve(problem, np.array([0.0, t])).states[-1]
 
     errors = []
     for dt in (0.025, 0.0125, 0.00625):
@@ -68,3 +67,35 @@ def test_cn_rejects_time_that_is_not_multiple_of_dt():
     problem = advection_problem()
     with pytest.raises(ValueError, match="t = 0.123"):
         crank_nicolson.solve(problem, np.array([0.0, 0.123]), dt=0.01)
+
+
+# ---------------------------------------------------------------- B: exact propagator
+
+
+def test_exact_expm_matches_eigh():
+    problem = advection_problem()
+    times = np.linspace(0, 3, 7)
+    by_expm = exact_propagator.solve(problem, times, method="expm")
+    by_eigh = exact_propagator.solve(problem, times, method="eigh")
+    assert np.max(np.abs(by_expm.states - by_eigh.states)) < 1e-10
+    assert by_expm.method == "B: exact expm"
+    assert by_eigh.info == {"propagator": "eigh"}
+
+
+def test_exact_advection_moves_right():
+    # u_t = -v u_x moves the bump RIGHT: peak at x_c + v t (mod L)
+    v, L = 2.0, 10.0
+    problem = advection_problem(v=v, L=L)
+    t = 1.25
+    u = exact_propagator.solve(problem, np.array([0.0, t])).states[-1]
+    x_peak = problem.x[np.argmax(np.abs(u))]
+    expected = (L / 2 + v * t) % L  # = 7.5; moving left would give 2.5
+    assert abs(x_peak - expected) <= problem.h
+
+
+def test_exact_conserves_norm():
+    problem = advection_problem()
+    result = exact_propagator.solve(problem, np.linspace(0, 3, 7))
+    norm0 = norm_h(problem.u0, problem.h)
+    for u in result.states:
+        assert abs(norm_h(u, problem.h) - norm0) / norm0 < 1e-12
