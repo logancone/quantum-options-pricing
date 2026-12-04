@@ -1,5 +1,6 @@
 from collections.abc import Callable
 
+
 def eulers_method(x_0: float, y_0: float, y_slope: Callable, x_n: float, h: float):
     """Runs eulers method.
 
@@ -11,24 +12,24 @@ def eulers_method(x_0: float, y_0: float, y_slope: Callable, x_n: float, h: floa
         x_n (float): The x value to calculate to.
         h (float): The step size for x.
     """
-    
+
     # Initial conditions
     x = [x_0]
     y = [y_0]
-    
-    x_n = round(x_n,10)
+
+    x_n = round(x_n, 10)
 
     print(f"x_{len(x) - 1} = {x[-1]:.2f} | y_{len(y) - 1} = {y[-1]:.4f}")
 
     while x[-1] < x_n:
         y.append(y[-1] + h * y_slope(x[-1], y[-1]))
         x.append(x[-1] + h)
-        
+
         print(f"x_{len(x) - 1} = {x[-1]:.2f} | y_{len(y) - 1} = {y[-1]:.4f}")
-    
+
     return x, y
-        
+
 
 if __name__ == "__main__":
     # Example
-    eulers_method(1.0, 1.0, (lambda x, y : 2*x*y), 1.5, 0.05)
+    eulers_method(1.0, 1.0, (lambda x, y: 2 * x * y), 1.5, 0.05)
