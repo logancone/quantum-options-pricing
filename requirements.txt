@@ -1,0 +1,6 @@
+numpy
+scipy
+matplotlib
+qiskit>=1.3  # QFTGate and DiagonalGate
+sympy
+pytest
