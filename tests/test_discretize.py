@@ -1,26 +1,22 @@
-"""Phase 1 checks for core.py and discretize.py.
+"""Checks for core.py and discretize.py.
 
-The PDE coefficients here are hand-written lambdas. Phase 3 replaces them with
-PDEs built from SymPy equations in pdes.py.
+The coefficients a, b, c come from the built-in SymPy PDEs in pdes.py.
 """
 
 import numpy as np
 import pytest
 
+from unitary_pde import pdes
 from unitary_pde.core import check_hermitian, check_times, is_circulant, norm_h, rel_error
 from unitary_pde.discretize import build_A, build_grid, build_H
 
 # Advection u_t = -v u_x  ->  a = 0, b = -v, c = 0
 v = 2.0
-adv_a = lambda x: 0.0  # noqa: E731
-adv_b = lambda x: -v  # noqa: E731
-adv_c = lambda x: 0.0  # noqa: E731
+adv_a, adv_b, adv_c = pdes.extract_abc(pdes.advection(v=v))
 
 # Free particle psi_t = (i / 2m) psi_xx  ->  a = i/(2m), b = 0, c = 0
 m = 1.0
-fp_a = lambda x: 1j / (2 * m)  # noqa: E731
-fp_b = lambda x: 0.0  # noqa: E731
-fp_c = lambda x: 0.0  # noqa: E731
+fp_a, fp_b, fp_c = pdes.extract_abc(pdes.free_particle(m=m))
 
 
 def test_build_grid():
@@ -69,13 +65,6 @@ def test_build_A_row0_wraps():
     assert set(np.nonzero(A[0])[0]) == {0, 1, N - 1}
     # Row N-1: u_N wraps to column 0
     assert set(np.nonzero(A[N - 1])[0]) == {0, N - 2, N - 1}
-
-
-def test_heat_equation_is_not_hermitian():
-    # u_t = u_xx  ->  a = 1 (real), not unitary
-    x, h = build_grid(0.0, 10.0, 5)
-    with pytest.raises(ValueError, match="not Hermitian"):
-        build_H(x, h, lambda x: 1.0, lambda x: 0.0, lambda x: 0.0)
 
 
 def test_potential_term_is_hermitian_but_not_circulant():

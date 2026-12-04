@@ -1,13 +1,15 @@
 """Checks for the three solvers (A: Crank-Nicolson, B: exact, C: quantum).
 
-Until Phase 3, the test problem is built from hand-written advection lambdas.
+Test problems come from the SymPy PDEs in pdes.py, discretized once.
 """
 
 import numpy as np
 import pytest
+import sympy as sp
 
-from unitary_pde.core import DiscreteProblem, norm_h, rel_error
-from unitary_pde.discretize import build_grid, build_H
+from unitary_pde import pdes
+from unitary_pde.core import norm_h, rel_error
+from unitary_pde.discretize import discretize
 from qiskit.circuit.library import QFTGate
 from qiskit.quantum_info import Operator
 
@@ -16,12 +18,7 @@ from unitary_pde.solvers import crank_nicolson, exact_propagator, quantum_circui
 
 def advection_problem(n_qubits=6, v=2.0, L=10.0, x_min=0.0):
     """Advection u_t = -v u_x with a Gaussian bump at the middle of the ring."""
-    x, h = build_grid(x_min, L, n_qubits)
-    H = build_H(x, h, lambda x: 0.0, lambda x: -v, lambda x: 0.0)
-    x_c = x_min + L / 2
-    w = L / 16
-    u0 = np.exp(-((x - x_c) ** 2) / (2 * w**2)).astype(complex)
-    return DiscreteProblem(x=x, h=h, L=L, H=H, u0=u0, name="advection")
+    return discretize(pdes.advection(v=v, L=L, x_min=x_min), n_qubits)
 
 
 # ---------------------------------------------------------------- A: Crank-Nicolson
@@ -124,10 +121,7 @@ def test_quantum_matches_exact():
 
 
 def test_quantum_free_particle_matches_exact():
-    x, h = build_grid(-20.0, 40.0, 7)
-    H = build_H(x, h, lambda x: 0.5j, lambda x: 0.0, lambda x: 0.0)
-    u0 = np.exp(-(x**2) / 4 + 1j * 1.5 * x)
-    problem = DiscreteProblem(x=x, h=h, L=40.0, H=H, u0=u0)
+    problem = discretize(pdes.free_particle(), n_qubits=7)
     times = np.array([0.0, 0.7, 2.0])
     quantum = quantum_circuit.solve(problem, times)
     exact = exact_propagator.solve(problem, times)
@@ -135,9 +129,11 @@ def test_quantum_free_particle_matches_exact():
 
 
 def test_quantum_rejects_non_circulant_H():
-    # c(x) = -i x is still Hermitian, but no longer circulant
-    x, h = build_grid(0.0, 10.0, 4)
-    H = build_H(x, h, lambda x: 0.5j, lambda x: 0.0, lambda x: -1j * x)
-    problem = DiscreteProblem(x=x, h=h, L=10.0, H=H, u0=np.ones(len(x), dtype=complex))
+    # psi_t = (i/2) psi_xx - i x psi, i.e. c(x) = -i x: still Hermitian, but no longer circulant
+    x, t = sp.symbols("x t", real=True)
+    psi = sp.Function("psi")(x, t)
+    equation = sp.Eq(sp.Derivative(psi, t), sp.I / 2 * sp.Derivative(psi, (x, 2)) - sp.I * x * psi)
+    spec = pdes.PDESpec(name="linear potential", equation=equation, u=psi, params={}, u0=np.ones_like)
+    problem = discretize(spec, n_qubits=4)
     with pytest.raises(NotImplementedError, match="non-circulant"):
         quantum_circuit.solve(problem, np.array([0.0, 1.0]))

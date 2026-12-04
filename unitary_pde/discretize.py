@@ -22,7 +22,8 @@ from collections.abc import Callable
 
 import numpy as np
 
-from unitary_pde.core import check_hermitian
+from unitary_pde.core import DiscreteProblem, check_hermitian
+from unitary_pde.pdes import PDESpec, extract_abc
 
 
 def build_grid(x_min: float, L: float, n_qubits: int) -> tuple[np.ndarray, float]:
@@ -98,3 +99,16 @@ def build_H(x: np.ndarray, h: float, a: Callable, b: Callable, c: Callable) -> n
     H = 1j * A
     check_hermitian(H)
     return H
+
+
+def discretize(spec: PDESpec, n_qubits: int) -> DiscreteProblem:
+    """Turn a PDESpec into the DiscreteProblem every solver takes.
+
+    The domain [x_min, x_min + L) comes from the spec, because the spec's
+    initial condition and exact solution are written for that domain.
+    """
+    x, h = build_grid(spec.x_min, spec.L, n_qubits)
+    a, b, c = extract_abc(spec)
+    H = build_H(x, h, a, b, c)
+    u0 = np.array(spec.u0(x), dtype=complex)
+    return DiscreteProblem(x=x, h=h, L=spec.L, H=H, u0=u0, name=spec.name)
